@@ -26,6 +26,25 @@
 - Экспорт/импорт полной резервной копии (JSON).
 - Синхронизация WebDAV со слиянием (merge по `updatedAt`, tombstones для удалений).
 
+## Сборка из CI и запуск на ноутбуке
+
+Свежие сборки лежат в артефактах каждого зелёного прогона
+[Actions](https://github.com/exeen-pip/le-platte-chateur/actions):
+`le-platte-chateur-apk` (Android) и `le-platte-chateur-web` (ноут).
+
+**Важно:** Flutter-web не открывается двойным кликом по `index.html` — браузер
+блокирует загрузку модулей и WASM через `file://`, будет белый экран. Веб-версию
+нужно открыть через локальный сервер:
+
+- Windows: распакуй `le-platte-chateur-web.zip` и запусти `run-web-windows.bat`
+  (нужен установленный [Python](https://www.python.org/downloads/));
+- macOS/Linux: `./run-web-mac-linux.sh`;
+- либо вручную: `python3 -m http.server 8080` в распакованной папке, затем
+  открой <http://localhost:8080/>;
+- либо через VS Code: расширение **Live Server** → «Open with Live Server».
+
+Скрипты `run-web-*.bat|sh` уже вложены в артефакт.
+
 ## Запуск
 
 ```bash
