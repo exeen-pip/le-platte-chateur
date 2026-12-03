@@ -37,7 +37,7 @@ class NaturalLanguageParser {
   static final RegExp _dateDots =
       RegExp(r'\b(\d{1,2})\.(\d{1,2})(?:\.(\d{4}))?\b');
   static final RegExp _inDays =
-      RegExp('через\\s+(\\d+)\\s*(дн|день|дня|дней|нед|неделю|недели)');
+      RegExp('через\\s+(\\d+)\\s*(дней|день|дня|недели|неделю|нед|дн)');
   static final RegExp _weekday = RegExp(
       'в\\s(понедельник|вторник|среду|четверг|пятницу|субботу|воскресенье)');
 

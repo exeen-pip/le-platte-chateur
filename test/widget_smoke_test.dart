@@ -13,7 +13,7 @@ void main() {
 
     await tester.enterText(
       find.byType(TextField).first,
-      'написать тесты',
+      'написать тесты сегодня',
     );
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();

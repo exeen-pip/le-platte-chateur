@@ -96,16 +96,16 @@ class Recurrence {
     var y = day.year;
     var m = day.month;
     for (var i = 0; i < 1200; i++) {
-      m += interval;
-      while (m > 12) {
-        m -= 12;
-        y++;
-      }
       final last = daysInMonth(y, m);
       final target = dayOfMonth ?? day.day;
       final dd = target > last ? last : target;
       final cand = DateTime(y, m, dd);
       if (cand.isAfter(day)) return cand;
+      m += interval;
+      while (m > 12) {
+        m -= 12;
+        y++;
+      }
     }
     return null;
   }

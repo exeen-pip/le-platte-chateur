@@ -70,7 +70,7 @@ void main() {
     );
     final active = controller.tasksDueOn('2026-02-10').first;
     await controller.toggleDone(active);
-    expect(controller.todayTasks.where((t) => t.isDone).length, 1);
+    expect(controller.tasksDueOn('2026-02-10').where((t) => t.isDone).length, 1);
     // следующий экземпляр создан на 11-е
     expect(controller.tasksDueOn('2026-02-11').length, 1);
   });
