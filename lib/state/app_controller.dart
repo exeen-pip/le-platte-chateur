@@ -370,8 +370,11 @@ class AppController extends ChangeNotifier {
     _pushUndo(HabitToggleUndo(habit.id, date, wasDone));
     await repo.mutate((d) {
       if (wasDone) {
-        d.habitEntries[entryKey] =
-            existing!.copyWith(deletedAt: moment, updatedAt: moment);
+        final prev = existing;
+        if (prev != null) {
+          d.habitEntries[entryKey] =
+              prev.copyWith(deletedAt: moment, updatedAt: moment);
+        }
       } else {
         d.habitEntries[entryKey] = HabitEntry(
           habitId: habit.id,
