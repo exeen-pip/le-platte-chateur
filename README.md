@@ -66,6 +66,10 @@ flutter test           # тесты
 - `analyze` + `test` на каждый push/PR;
 - сборка `app-release.apk` и веб-сборки с выгрузкой в артефакты.
 
+## Онлайн
+
+Веб-версия всегда доступна по адресу: https://exeen-pip.github.io/le-platte-chateur/
+
 ## Дорожная карта
 
 См. [ROADMAP.md](ROADMAP.md).
