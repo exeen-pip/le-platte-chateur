@@ -83,7 +83,7 @@ void main() {
     );
     await remoteRepo.mutate((d) => d.tasks['2'] = rt);
     // ручная выкладка файла синка в «облако»
-    remote.setString('data', jsonEncode(remoteRepo.data.toJson()));
+    await remote.setString('data', jsonEncode(remoteRepo.data.toJson()));
 
     final result = await SyncEngine(repo, FakeAdapter(remote)).synchronize();
     expect(result.ok, isTrue);

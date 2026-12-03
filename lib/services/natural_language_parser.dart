@@ -167,7 +167,7 @@ class NaturalLanguageParser {
       if ((part == 'вечера' || part == 'дня') && h < 12) h += 12;
       if (h >= 0 && h <= 23 && min >= 0 && min <= 59) {
         remindMinute = h * 60 + min;
-        if (due == null) due = startOfDay(ref);
+        due ??= startOfDay(ref);
         text = text.replaceRange(tm.start, tm.end, '');
       }
     }

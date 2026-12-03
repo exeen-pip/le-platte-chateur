@@ -18,6 +18,8 @@
 
 ## v0.2 — полезности из отзывов (новатор)
 
+- [ ] Миграция с `package:flutter/material.dart` на `package:material_ui/material_ui.dart` (deprecated во Flutter 3.47+)
+
 - [ ] Напоминания как настоящие системные уведомления
       (flutter_local_notifications + permission flow на Android 13+)
 - [ ] Привычки со счётчиком (стаканы воды, страницы)

@@ -40,7 +40,7 @@ class TodayScreen extends StatelessWidget {
           ),
           Expanded(
             child: tasks.isEmpty
-                ? EmptyState(
+                ? const EmptyState(
                     icon: Icons.wb_sunny_outlined,
                     title: 'Чистый день',
                     subtitle: 'Добавьте задачу ниже — можно сразу со сроком: '

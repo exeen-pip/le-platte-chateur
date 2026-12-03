@@ -366,21 +366,19 @@ class AppController extends ChangeNotifier {
     final entryKey = '${habit.id}@$date';
     final existing = repo.data.habitEntries[entryKey];
     final moment = now ?? DateTime.now();
-    final wasDone = existing != null && !existing.isDeleted;
-    _pushUndo(HabitToggleUndo(habit.id, date, wasDone));
+    final previous =
+        (existing != null && !existing.isDeleted) ? existing : null;
+    _pushUndo(HabitToggleUndo(habit.id, date, previous != null));
     await repo.mutate((d) {
-      if (wasDone) {
-        final prev = existing;
-        if (prev != null) {
-          d.habitEntries[entryKey] =
-              prev.copyWith(deletedAt: moment, updatedAt: moment);
-        }
-      } else {
+      if (previous == null) {
         d.habitEntries[entryKey] = HabitEntry(
           habitId: habit.id,
           date: date,
           updatedAt: moment,
         );
+      } else {
+        d.habitEntries[entryKey] =
+            previous.copyWith(deletedAt: moment, updatedAt: moment);
       }
     });
     notifyListeners();
