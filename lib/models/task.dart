@@ -54,6 +54,17 @@ class Task {
   bool get isDeleted => deletedAt != null;
   bool get isInbox => projectId == null;
 
+  /// Локальная полночь дня срока (или null).
+  DateTime? get dueDateTime {
+    final key = dueDate;
+    if (key == null) return null;
+    try {
+      return parseDateKey(key);
+    } on FormatException {
+      return null;
+    }
+  }
+
   Task copyWith({
     String? title,
     String? notes,

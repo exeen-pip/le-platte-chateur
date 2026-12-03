@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:le_platte_chateur/models/recurrence.dart';
-import 'package:le_platte_chateur/models/task.dart';
 import 'package:le_platte_chateur/services/key_value_store.dart';
 import 'package:le_platte_chateur/services/repository.dart';
 import 'package:le_platte_chateur/state/app_controller.dart';

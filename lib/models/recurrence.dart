@@ -92,7 +92,7 @@ class Recurrence {
     }
   }
 
-  DateTime _nextMonthly(DateTime day, int interval) {
+  DateTime? _nextMonthly(DateTime day, int interval) {
     var y = day.year;
     var m = day.month;
     for (var i = 0; i < 1200; i++) {

@@ -1,5 +1,5 @@
-import 'date_utils.dart';
-import 'habit.dart';
+import '../models/date_utils.dart';
+import '../models/habit.dart';
 
 /// Расчёт серий (streak) и статистики привычек.
 class StreakEngine {

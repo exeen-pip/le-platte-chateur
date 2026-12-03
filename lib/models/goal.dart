@@ -26,6 +26,17 @@ class Goal {
 
   bool get isDeleted => deletedAt != null;
 
+  /// Локальная полночь дня дедлайна (или null).
+  DateTime? get dueDateTime {
+    final key = dueDate;
+    if (key == null) return null;
+    try {
+      return parseDateKey(key);
+    } on FormatException {
+      return null;
+    }
+  }
+
   Goal copyWith({
     String? title,
     String? description,

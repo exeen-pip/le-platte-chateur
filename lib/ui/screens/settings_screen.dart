@@ -28,7 +28,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final settings = widget.controller.repo.settings;
-    final modeRaw = settings['themeMode'];
+    final modeRaw = settings['themeMode'] as String?;
     final accentKey = settings['accentColor'];
     final lastSync = settings['lastSyncAt'];
 

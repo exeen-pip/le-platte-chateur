@@ -445,31 +445,31 @@ class AppController extends ChangeNotifier {
           if (before == null) {
             d.tasks.remove(taskId);
           } else {
-            d.tasks[taskId] = before!.copyWith(updatedAt: moment);
+            d.tasks[taskId] = before.copyWith(updatedAt: moment);
           }
         case ProjectUndo(:final projectId, :final before):
           if (before == null) {
             d.projects.remove(projectId);
           } else {
-            d.projects[projectId] = before!.copyWith(updatedAt: moment);
+            d.projects[projectId] = before.copyWith(updatedAt: moment);
           }
         case HabitUndo(:final habitId, :final before):
           if (before == null) {
             d.habits.remove(habitId);
           } else {
-            d.habits[habitId] = before!.copyWith(updatedAt: moment);
+            d.habits[habitId] = before.copyWith(updatedAt: moment);
           }
         case GoalUndo(:final goalId, :final before):
           if (before == null) {
             d.goals.remove(goalId);
           } else {
-            d.goals[goalId] = before!.copyWith(updatedAt: moment);
+            d.goals[goalId] = before.copyWith(updatedAt: moment);
           }
         case NoteUndo(:final noteId, :final before):
           if (before == null) {
             d.notes.remove(noteId);
           } else {
-            d.notes[noteId] = before!.copyWith(updatedAt: moment);
+            d.notes[noteId] = before.copyWith(updatedAt: moment);
           }
         case HabitToggleUndo(:final habitId, :final date, :final wasDone):
           final entryKey = '$habitId@$date';

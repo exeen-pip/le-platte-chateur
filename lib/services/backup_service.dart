@@ -34,7 +34,7 @@ class BackupService {
     }
     final version = map['backupVersion'];
     if (version is! int || version > currentVersion) {
-      throw const FormatException(
+      throw FormatException(
           'бэкап: версия $version новее, чем поддерживает приложение');
     }
     final dataRaw = map['data'];

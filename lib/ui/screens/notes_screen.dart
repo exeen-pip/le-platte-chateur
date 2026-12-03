@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../models/date_utils.dart';
 import '../../models/goal.dart' show Note;
 import '../../models/ids.dart';
 import '../../state/app_controller.dart';
