@@ -71,6 +71,15 @@ class HabitToggleUndo extends UndoAction {
   String get entityId => '$habitId@$date';
 }
 
+/// Несколько действий, отменяемых одним undo (например, удаление родителя
+/// вместе с подзадачами). Применяется в обратном порядке.
+class GroupUndo extends UndoAction {
+  final List<UndoAction> actions;
+  GroupUndo(this.actions);
+  @override
+  String get entityId => actions.first.entityId;
+}
+
 /// Центральный контроллер приложения (ChangeNotifier).
 ///
 /// Все мутации идут через контроллер: они меняют данные репозитория,
@@ -325,14 +334,16 @@ class AppController extends ChangeNotifier {
 
   Future<void> deleteTask(Task task, {DateTime? now}) async {
     final moment = now ?? DateTime.now();
-    _pushUndo(TaskUndo(task.id, task));
+    final subs = subtasksOf(task.id);
+    final actions = <UndoAction>[TaskUndo(task.id, task)];
     await repo.mutate((d) {
       d.tasks[task.id] = task.copyWith(deletedAt: moment, updatedAt: moment);
-      for (final sub in subtasksOf(task.id)) {
-        _pushUndo(TaskUndo(sub.id, sub));
+      for (final sub in subs) {
+        actions.add(TaskUndo(sub.id, sub));
         d.tasks[sub.id] = sub.copyWith(deletedAt: moment, updatedAt: moment);
       }
     });
+    _pushUndo(actions.length == 1 ? actions.first : GroupUndo(actions));
     _snackbars.add('Задача удалена');
     notifyListeners();
   }
@@ -507,6 +518,19 @@ class AppController extends ChangeNotifier {
     final moment = DateTime.now();
     await repo.mutate((d) {
       switch (action) {
+        case GroupUndo(:final actions):
+          for (final a in actions.reversed) {
+            _applyUndo(d, a, moment);
+          }
+        default:
+          _applyUndo(d, action, moment);
+      }
+    });
+    notifyListeners();
+  }
+
+  void _applyUndo(AppData d, UndoAction action, DateTime moment) {
+    switch (action) {
         case TaskUndo(:final taskId, :final before):
           if (before == null) {
             d.tasks.remove(taskId);
@@ -553,8 +577,6 @@ class AppController extends ChangeNotifier {
             }
           }
       }
-    });
-    notifyListeners();
   }
 
   // ---------- синхронизация ----------

@@ -57,21 +57,23 @@ void main() {
 
       await controller.deleteTask(parent);
 
-      expect(parent.isDeleted, isTrue);
+      expect(controller.data.tasks[parent.id]!.isDeleted, isTrue);
       expect(controller.subtasksOf(parent.id), isEmpty);
       expect(controller.data.tasks[s1.id]!.isDeleted, isTrue);
       expect(controller.data.tasks[s2.id]!.isDeleted, isTrue);
     });
 
-    test('undo возвращает родителя и подзадачи', () async {
+    test('undo возвращает родителя и подзадачи одним нажатием', () async {
       final parent = await controller.addTask(title: 'Родитель');
-      final sub = await controller.addSubtask(parent, 'Раз');
+      final s1 = await controller.addSubtask(parent, 'Раз');
+      final s2 = await controller.addSubtask(parent, 'Два');
       await controller.deleteTask(parent);
 
       await controller.undo();
       expect(controller.data.tasks[parent.id]!.isDeleted, isFalse);
-      await controller.undo();
-      expect(controller.data.tasks[sub.id]!.isDeleted, isFalse);
+      expect(controller.data.tasks[s1.id]!.isDeleted, isFalse);
+      expect(controller.data.tasks[s2.id]!.isDeleted, isFalse);
+      expect(controller.subtasksOf(parent.id).length, 2);
     });
   });
 
