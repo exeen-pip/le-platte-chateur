@@ -64,10 +64,9 @@ class AppData {
     Map<String, T> byId<T extends Object>(List<T> items, String Function(T) id) =>
         {for (final item in items) id(item): item};
 
+    final usageRaw = json['tagUsage'];
     return AppData(
-      tagUsage: json['tagUsage'] is Map
-          ? json['tagUsage'].cast<String, int>()
-          : null,
+      tagUsage: usageRaw is Map ? usageRaw.cast<String, int>() : null,
       hiddenTags: json['hiddenTags'] is List
           ? {
               for (final t in json['hiddenTags'] as List)

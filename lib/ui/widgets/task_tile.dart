@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -44,7 +46,7 @@ class _TaskTileState extends State<TaskTile> {
       confirmDismiss: (direction) async {
         HapticFeedback.mediumImpact();
         if (direction == DismissDirection.startToEnd) {
-          await controller.toggleDone(task);
+          unawaited(controller.toggleDone(task));
           return false;
         }
         await _showSwipeMenu(context);
@@ -142,7 +144,7 @@ class _TaskTileState extends State<TaskTile> {
         ),
       ),
     );
-    if (!mounted || action == null) return;
+    if (!mounted || !context.mounted || action == null) return;
     switch (action) {
       case 'edit':
         _openEdit(context);

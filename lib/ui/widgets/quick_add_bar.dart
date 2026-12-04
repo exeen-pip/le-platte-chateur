@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -69,10 +71,10 @@ class _QuickAddBarState extends State<QuickAddBar> {
                               label: Text('#$tag'),
                               visualDensity: VisualDensity.compact,
                               onPressed: () => _appendTag(tag),
-                              onDeleted: () async {
+                              onDeleted: () {
                                 HapticFeedback.selectionClick();
-                                await widget.controller
-                                    .hideTagSuggestion(tag);
+                                unawaited(
+                                    widget.controller.hideTagSuggestion(tag));
                               },
                             ),
                           ),
