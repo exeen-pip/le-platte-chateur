@@ -44,7 +44,7 @@ class _TaskTileState extends State<TaskTile> {
       secondaryBackground: _swipeBackground(theme, Alignment.centerRight,
           Icons.more_horiz, theme.colorScheme.secondaryContainer),
       confirmDismiss: (direction) async {
-        HapticFeedback.mediumImpact();
+        unawaited(HapticFeedback.mediumImpact());
         if (direction == DismissDirection.startToEnd) {
           unawaited(controller.toggleDone(task));
           return false;
