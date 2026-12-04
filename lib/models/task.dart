@@ -19,6 +19,9 @@ class Task {
 
   final String? projectId;
 
+  /// Родительская задача, если это подзадача.
+  final String? parentId;
+
   final Recurrence? recurrence;
 
   final TaskPriority priority;
@@ -39,6 +42,7 @@ class Task {
     this.dueDate,
     this.remindAtMinute,
     this.projectId,
+    this.parentId,
     this.recurrence,
     this.priority = TaskPriority.none,
     this.tags = const {},
@@ -74,6 +78,8 @@ class Task {
     bool clearRemindAt = false,
     String? projectId,
     bool clearProject = false,
+    String? parentId,
+    bool clearParent = false,
     Recurrence? recurrence,
     bool clearRecurrence = false,
     TaskPriority? priority,
@@ -94,6 +100,7 @@ class Task {
       remindAtMinute:
           clearRemindAt ? null : (remindAtMinute ?? this.remindAtMinute),
       projectId: clearProject ? null : (projectId ?? this.projectId),
+      parentId: clearParent ? null : (parentId ?? this.parentId),
       recurrence:
           clearRecurrence ? null : (recurrence ?? this.recurrence),
       priority: priority ?? this.priority,
@@ -114,6 +121,7 @@ class Task {
         if (dueDate != null) 'dueDate': dueDate,
         if (remindAtMinute != null) 'remindAtMinute': remindAtMinute,
         if (projectId != null) 'projectId': projectId,
+        if (parentId != null) 'parentId': parentId,
         if (recurrence != null) 'recurrence': recurrence!.toJson(),
         'priority': priority.index,
         'tags': tags.toList()..sort(),
@@ -144,6 +152,8 @@ class Task {
           json['remindAtMinute'] is int ? json['remindAtMinute'] as int : null,
       projectId:
           json['projectId'] is String ? json['projectId'] as String : null,
+      parentId:
+          json['parentId'] is String ? json['parentId'] as String : null,
       recurrence:
           recRaw is Map ? Recurrence.fromJson(recRaw.cast<String, Object?>()) : null,
       priority:

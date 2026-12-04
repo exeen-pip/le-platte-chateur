@@ -15,6 +15,12 @@ class AppData {
   final Map<String, Goal> goals;
   final Map<String, Note> notes;
 
+  /// Сколько раз каждый тег был использован при создании задач.
+  final Map<String, int> tagUsage;
+
+  /// Теги, скрытые пользователем из подсказок быстрого ввода.
+  final Set<String> hiddenTags;
+
   AppData({
     Map<String, Task>? tasks,
     Map<String, Project>? projects,
@@ -22,12 +28,16 @@ class AppData {
     Map<String, HabitEntry>? habitEntries,
     Map<String, Goal>? goals,
     Map<String, Note>? notes,
+    Map<String, int>? tagUsage,
+    Set<String>? hiddenTags,
   })  : tasks = tasks ?? {},
         projects = projects ?? {},
         habits = habits ?? {},
         habitEntries = habitEntries ?? {},
         goals = goals ?? {},
-        notes = notes ?? {};
+        notes = notes ?? {},
+        tagUsage = tagUsage ?? {},
+        hiddenTags = hiddenTags ?? {};
 
   Map<String, Object?> toJson() => {
         'version': 1,
@@ -37,6 +47,8 @@ class AppData {
         'habitEntries': habitEntries.values.map((e) => e.toJson()).toList(),
         'goals': goals.values.map((g) => g.toJson()).toList(),
         'notes': notes.values.map((n) => n.toJson()).toList(),
+        'tagUsage': tagUsage,
+        'hiddenTags': hiddenTags.toList()..sort(),
       };
 
   static AppData fromJson(Map<String, Object?> json) {
@@ -53,6 +65,15 @@ class AppData {
         {for (final item in items) id(item): item};
 
     return AppData(
+      tagUsage: json['tagUsage'] is Map
+          ? json['tagUsage'].cast<String, int>()
+          : null,
+      hiddenTags: json['hiddenTags'] is List
+          ? {
+              for (final t in json['hiddenTags'] as List)
+                if (t is String && t.isNotEmpty) t,
+            }
+          : null,
       tasks: byId(
           [
             for (final t in listOf('tasks'))

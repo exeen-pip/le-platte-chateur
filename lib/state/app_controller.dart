@@ -98,18 +98,19 @@ class AppController extends ChangeNotifier {
   List<Task> tasksWhere(bool Function(Task) test) =>
       repo.data.tasks.values.where((t) => !t.isDeleted && test(t)).toList();
 
-  List<Task> get inboxTasks => _sorted(tasksWhere(
-      (t) => t.projectId == null && !t.isDone && t.dueDate == null));
+  List<Task> get inboxTasks => _sorted(tasksWhere((t) =>
+      t.parentId == null && t.projectId == null && !t.isDone && t.dueDate == null));
 
-  List<Task> get todayTasks => _sorted(tasksWhere((t) => t.dueDate == dateKey(DateTime.now())));
+  List<Task> get todayTasks => _sorted(tasksWhere(
+      (t) => t.parentId == null && t.dueDate == dateKey(DateTime.now())));
 
   List<Task> tasksDueOn(String dayKey) =>
-      _sorted(tasksWhere((t) => t.dueDate == dayKey));
+      _sorted(tasksWhere((t) => t.parentId == null && t.dueDate == dayKey));
 
-  List<Task> tasksByProject(String projectId) =>
-      _sorted(tasksWhere((t) => t.projectId == projectId && !t.isDone));
+  List<Task> tasksByProject(String projectId) => _sorted(tasksWhere(
+      (t) => t.parentId == null && t.projectId == projectId && !t.isDone));
 
-  List<Task> doneTasks() => tasksWhere((t) => t.isDone).toList()
+  List<Task> doneTasks() => tasksWhere((t) => t.isDone && t.parentId == null).toList()
     ..sort((a, b) => (b.doneAt ?? b.updatedAt).compareTo(a.doneAt ?? a.updatedAt));
 
   List<Task> searchTasks(String query) {
@@ -123,6 +124,26 @@ class AppController extends ChangeNotifier {
 
   Set<String> get allTags =>
       repo.data.tasks.values.fold(<String>{}, (acc, t) => acc..addAll(t.tags));
+
+  /// Подсказки тегов: использованы в >= 3 задачах и не скрыты пользователем.
+  List<String> get tagSuggestions {
+    final hidden = repo.data.hiddenTags;
+    final entries = repo.data.tagUsage.entries
+        .where((e) => e.value >= 3 && !hidden.contains(e.key))
+        .toList()
+      ..sort((a, b) {
+        final byCount = b.value.compareTo(a.value);
+        if (byCount != 0) return byCount;
+        return a.key.compareTo(b.key);
+      });
+    return [for (final e in entries) e.key];
+  }
+
+  /// Скрывает тег из подсказок быстрого ввода.
+  Future<void> hideTagSuggestion(String tag) async {
+    await repo.mutate((d) => d.hiddenTags.add(tag));
+    notifyListeners();
+  }
 
   List<Project> get projects => repo.data.projects.values
       .where((p) => !p.isDeleted && !p.archived)
@@ -218,6 +239,7 @@ class AppController extends ChangeNotifier {
     TaskPriority priority = TaskPriority.none,
     Set<String> tags = const {},
     String? projectId,
+    String? parentId,
     Recurrence? recurrence,
     String notes = '',
     DateTime? now,
@@ -230,6 +252,7 @@ class AppController extends ChangeNotifier {
       dueDate: dueDate,
       remindAtMinute: remindAtMinute,
       projectId: projectId,
+      parentId: parentId,
       recurrence: recurrence,
       priority: priority,
       tags: tags,
@@ -237,7 +260,12 @@ class AppController extends ChangeNotifier {
       updatedAt: moment,
     );
     _pushUndo(TaskUndo(task.id, null));
-    await repo.mutate((d) => d.tasks[task.id] = task);
+    await repo.mutate((d) {
+      d.tasks[task.id] = task;
+      for (final tag in tags) {
+        d.tagUsage[tag] = (d.tagUsage[tag] ?? 0) + 1;
+      }
+    });
     notifyListeners();
     return task;
   }
@@ -300,9 +328,46 @@ class AppController extends ChangeNotifier {
     _pushUndo(TaskUndo(task.id, task));
     await repo.mutate((d) {
       d.tasks[task.id] = task.copyWith(deletedAt: moment, updatedAt: moment);
+      for (final sub in subtasksOf(task.id)) {
+        _pushUndo(TaskUndo(sub.id, sub));
+        d.tasks[sub.id] = sub.copyWith(deletedAt: moment, updatedAt: moment);
+      }
     });
     _snackbars.add('Задача удалена');
     notifyListeners();
+  }
+
+  // ---------- подзадачи ----------
+
+  /// Подзадачи [parentId] (включая выполненные, без удалённых).
+  List<Task> subtasksOf(String parentId) =>
+      _sorted(tasksWhere((t) => t.parentId == parentId));
+
+  /// (сделано, всего) среди неудалённых подзадач.
+  (int, int) subtaskProgress(String parentId) {
+    final subs = subtasksOf(parentId);
+    return (subs.where((t) => t.isDone).length, subs.length);
+  }
+
+  /// Создаёт подзадачу внутри [parent] (наследует проект).
+  Future<Task> addSubtask(Task parent, String title, {DateTime? now}) async {
+    return addTask(
+      title: title,
+      projectId: parent.projectId,
+      parentId: parent.id,
+      now: now,
+    );
+  }
+
+  /// Переносит задачу на завтра (или назначает завтра, если срока не было).
+  Future<void> moveToTomorrow(Task task, {DateTime? now}) async {
+    final moment = now ?? DateTime.now();
+    final tomorrow = addDays(startOfDay(moment), 1);
+    await updateTask(
+      task.copyWith(dueDate: dateKey(tomorrow), updatedAt: moment),
+      now: moment,
+    );
+    _snackbars.add('Перенесено на завтра');
   }
 
   // ---------- проекты ----------

@@ -89,7 +89,19 @@ class SyncMerger {
           a.goals, b.goals, (g) => g.updatedAt, (g) => g.deletedAt != null),
       notes: _mergeMaps(
           a.notes, b.notes, (n) => n.updatedAt, (n) => n.deletedAt != null),
+      tagUsage: _mergeUsage(a.tagUsage, b.tagUsage),
+      hiddenTags: {...a.hiddenTags, ...b.hiddenTags},
     );
+  }
+
+  static Map<String, int> _mergeUsage(
+      Map<String, int> a, Map<String, int> b) {
+    final result = <String, int>{...a};
+    b.forEach((key, value) {
+      final current = result[key] ?? 0;
+      result[key] = value > current ? value : current;
+    });
+    return result;
   }
 
   static Map<String, T> _mergeMaps<T extends Object>(
