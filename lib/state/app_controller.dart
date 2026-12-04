@@ -576,6 +576,8 @@ class AppController extends ChangeNotifier {
                   e.copyWith(deletedAt: moment, updatedAt: moment);
             }
           }
+        case GroupUndo():
+          break;
       }
   }
 
