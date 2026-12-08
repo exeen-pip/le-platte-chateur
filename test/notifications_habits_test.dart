@@ -75,10 +75,10 @@ void main() {
     });
 
     test('дайджест: сегодня, если время ещё не прошло, иначе завтра', () {
-      final moment = digestMomentFor(8 * 60, now: DateTime(2026, 2, 10, 7))!;
+      final moment = digestMomentFor(8 * 60, now: DateTime(2026, 2, 10, 7));
       expect(moment, DateTime(2026, 2, 10, 8));
 
-      final tomorrow = digestMomentFor(8 * 60, now: DateTime(2026, 2, 10, 9))!;
+      final tomorrow = digestMomentFor(8 * 60, now: DateTime(2026, 2, 10, 9));
       expect(tomorrow, DateTime(2026, 2, 11, 8));
     });
   });
