@@ -20,7 +20,7 @@ jobs:
         run: flutter create . --platforms android,web --org app.exeen --project-name le_platte_chateur
 
       - name: Patch Android manifest for notifications
-        run: python3 scripts/patch_manifest.py
+        run: python3 scripts/patch_android.py
 
       - name: Install dependencies
         run: flutter pub get

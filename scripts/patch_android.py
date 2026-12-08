@@ -31,3 +31,26 @@ if 'ScheduledNotificationReceiver' not in s:
 
 open(p, 'w', encoding='utf-8').write(s)
 print('manifest patched')
+
+# --- Core library desugaring для flutter_local_notifications ---
+import os
+import re
+
+DESUGAR_LIB = 'com.android.tools:desugar_jdk_libs:2.1.4'
+
+for path in ('android/app/build.gradle.kts', 'android/app/build.gradle'):
+    if not os.path.exists(path):
+        continue
+    g = open(path, encoding='utf-8').read()
+    kts = path.endswith('.kts')
+    flag = 'isCoreLibraryDesugaringEnabled = true' if kts else 'coreLibraryDesugaringEnabled true'
+    dep = ('coreLibraryDesugaring("%s")' % DESUGAR_LIB) if kts else ("coreLibraryDesugaring '%s'" % DESUGAR_LIB)
+    if 'esugaringEnabled' not in g:
+        g = re.sub(r'(compileOptions\s*\{)', lambda m: m.group(1) + '\n        ' + flag, g, count=1)
+    if 'desugar_jdk_libs' not in g:
+        if re.search(r'dependencies\s*\{', g):
+            g = re.sub(r'(dependencies\s*\{)', lambda m: m.group(1) + '\n    ' + dep, g, count=1)
+        else:
+            g += '\ndependencies {\n    %s\n}\n' % dep
+    open(path, 'w', encoding='utf-8').write(g)
+    print('gradle patched:', path)
