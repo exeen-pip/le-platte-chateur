@@ -11,6 +11,8 @@ import '../models/recurrence.dart';
 import '../models/task.dart';
 import '../services/backup_service.dart';
 import '../services/natural_language_parser.dart';
+import '../services/notifications/notification_planner.dart';
+import '../services/notifications/notification_service.dart';
 import '../services/repository.dart';
 import '../services/sync/sync_engine.dart';
 import '../services/sync/webdav_adapter.dart';
@@ -133,6 +135,89 @@ class AppController extends ChangeNotifier {
 
   Set<String> get allTags =>
       repo.data.tasks.values.fold(<String>{}, (acc, t) => acc..addAll(t.tags));
+
+  /// Привычки, запланированные на сегодня (для экрана «Сегодня»).
+  List<Habit> get habitsToday {
+    final today = DateTime.now();
+    return habits.where((h) => h.scheduledOn(today)).toList();
+  }
+
+  bool isHabitDoneOn(Habit habit, String date) =>
+      doneKeysFor(habit.id).contains(date);
+
+  // ---------- настройки поведения ----------
+
+  bool get notificationsEnabled =>
+      repo.settings['notificationsEnabled'] as bool? ?? true;
+
+  bool get showCompleted =>
+      repo.settings['showCompleted'] as bool? ?? true;
+
+  int get digestMinute => repo.settings['digestMinute'] as int? ?? 480;
+
+  Future<void> setNotificationsEnabled(bool value) async {
+    await repo.setSetting('notificationsEnabled', value);
+    if (value) {
+      await rescheduleAllNotifications();
+    } else {
+      await NotificationService.instance.cancelAll();
+    }
+    notifyListeners();
+  }
+
+  Future<void> setShowCompleted(bool value) async {
+    await repo.setSetting('showCompleted', value);
+    notifyListeners();
+  }
+
+  Future<void> setDigestMinute(int value) async {
+    await repo.setSetting('digestMinute', value);
+    await _scheduleDigest();
+    notifyListeners();
+  }
+
+  // ---------- уведомления ----------
+
+  void _syncTaskNotification(Task task) {
+    final svc = NotificationService.instance;
+    if (!svc.enabled) return;
+    final id = notificationIdFor(task.id);
+    final when = reminderMomentFor(task);
+    if (when == null) {
+      unawaited(svc.cancel(id));
+    } else {
+      unawaited(svc.scheduleAt(id, 'Напоминание', task.title, when));
+    }
+  }
+
+  Future<void> _scheduleDigest() async {
+    final svc = NotificationService.instance;
+    if (!svc.enabled) return;
+    if (!notificationsEnabled) return;
+    await svc.scheduleDailyAt(
+      digestNotificationId,
+      'План на день',
+      'Открой Le Platte-Chateur — сегодня тебя ждут дела',
+      digestMomentFor(digestMinute),
+    );
+  }
+
+  /// Пересоздаёт все напоминания (вызывается на старте приложения и при
+  /// изменении настроек): отмена всех, затем планирование актуальных.
+  Future<void> rescheduleAllNotifications() async {
+    final svc = NotificationService.instance;
+    if (!svc.enabled) return;
+    await svc.cancelAll();
+    if (!notificationsEnabled) return;
+    for (final task in repo.data.tasks.values) {
+      final when = reminderMomentFor(task);
+      if (when != null) {
+        await svc.scheduleAt(
+            notificationIdFor(task.id), 'Напоминание', task.title, when);
+      }
+    }
+    await _scheduleDigest();
+  }
 
   /// Подсказки тегов: использованы в >= 3 задачах и не скрыты пользователем.
   List<String> get tagSuggestions {
@@ -275,6 +360,7 @@ class AppController extends ChangeNotifier {
         d.tagUsage[tag] = (d.tagUsage[tag] ?? 0) + 1;
       }
     });
+    _syncTaskNotification(task);
     notifyListeners();
     return task;
   }
@@ -285,6 +371,7 @@ class AppController extends ChangeNotifier {
     _pushUndo(TaskUndo(task.id, previous));
     await repo.mutate(
         (d) => d.tasks[task.id] = task.copyWith(updatedAt: moment));
+    _syncTaskNotification(repo.data.tasks[task.id]!);
     notifyListeners();
   }
 
@@ -344,6 +431,11 @@ class AppController extends ChangeNotifier {
       }
     });
     _pushUndo(actions.length == 1 ? actions.first : GroupUndo(actions));
+    unawaited(NotificationService.instance.cancel(notificationIdFor(task.id)));
+    for (final sub in subs) {
+      unawaited(NotificationService.instance
+          .cancel(notificationIdFor(sub.id)));
+    }
     _snackbars.add('Задача удалена');
     notifyListeners();
   }

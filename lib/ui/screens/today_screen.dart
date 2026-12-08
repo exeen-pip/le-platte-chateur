@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../models/date_utils.dart';
+import '../../models/habit.dart';
+import '../../services/streak_engine.dart';
 import '../../state/app_controller.dart';
 import '../widgets/quick_add_bar.dart';
 import '../widgets/task_tile.dart';
@@ -15,6 +18,10 @@ class TodayScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final tasks = controller.todayTasks;
     final done = tasks.where((t) => t.isDone).length;
+    final visibleTasks =
+        controller.showCompleted ? tasks : tasks.where((t) => !t.isDone).toList();
+    final todayHabits = controller.habitsToday;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Сегодня'),
@@ -39,7 +46,7 @@ class TodayScreen extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: tasks.isEmpty
+            child: tasks.isEmpty && todayHabits.isEmpty
                 ? const EmptyState(
                     icon: Icons.wb_sunny_outlined,
                     title: 'Чистый день',
@@ -48,14 +55,72 @@ class TodayScreen extends StatelessWidget {
                   )
                 : ListView.builder(
                     padding: const EdgeInsets.only(bottom: 96),
-                    itemCount: tasks.length,
-                    itemBuilder: (context, i) =>
-                        TaskTile(task: tasks[i], controller: controller),
+                    itemCount: visibleTasks.length + (todayHabits.isEmpty ? 0 : 1),
+                    itemBuilder: (context, i) {
+                      if (i < visibleTasks.length) {
+                        return TaskTile(
+                            task: visibleTasks[i], controller: controller);
+                      }
+                      return _TodayHabitsSection(habits: todayHabits);
+                    },
                   ),
           ),
           QuickAddBar(controller: controller),
         ],
       ),
+    );
+  }
+}
+
+/// Блок «Привычки на сегодня» внизу списка задач.
+class _TodayHabitsSection extends StatelessWidget {
+  final List<Habit> habits;
+
+  const _TodayHabitsSection({required this.habits});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final controller = AppInheritedController.of(context);
+    final todayKey = dateKey(DateTime.now());
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+          child: Text(
+            'Привычки',
+            style: theme.textTheme.titleSmall
+                ?.copyWith(color: theme.colorScheme.primary),
+          ),
+        ),
+        for (final habit in habits)
+          Builder(builder: (context) {
+            final doneToday = controller.isHabitDoneOn(habit, todayKey);
+            final streak =
+                StreakEngine.currentStreak(habit, controller.doneKeysFor(habit.id), DateTime.now());
+            return ListTile(
+              leading: Checkbox(
+                value: doneToday,
+                onChanged: (_) => controller.toggleHabit(habit, todayKey),
+              ),
+              title: Text(
+                '${habit.emoji} ${habit.name}',
+                style: TextStyle(
+                  decoration: doneToday ? TextDecoration.lineThrough : null,
+                  color: doneToday ? theme.colorScheme.outline : null,
+                ),
+              ),
+              subtitle: streak > 0 ? Text('серия: $streak') : null,
+              trailing: Icon(
+                Icons.local_fire_department,
+                size: 18,
+                color: streak > 0 ? Colors.deepOrange : theme.colorScheme.outline,
+              ),
+              onTap: () => controller.toggleHabit(habit, todayKey),
+            );
+          }),
+      ],
     );
   }
 }

@@ -80,6 +80,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           const Divider(),
+          const ListTile(title: Text('Напоминания')),
+          SwitchListTile(
+            title: const Text('Уведомления'),
+            subtitle: const Text('Напоминания о задачах и план на день'),
+            value: widget.controller.notificationsEnabled,
+            onChanged: (v) => widget.controller.setNotificationsEnabled(v),
+          ),
+          ListTile(
+            enabled: widget.controller.notificationsEnabled,
+            title: const Text('Время «Плана на день»'),
+            subtitle: Text(
+                '${(widget.controller.digestMinute ~/ 60).toString().padLeft(2, '0')}:'
+                '${(widget.controller.digestMinute % 60).toString().padLeft(2, '0')}'),
+            onTap: () async {
+              final m = widget.controller.digestMinute;
+              final picked = await showTimePicker(
+                context: context,
+                initialTime: TimeOfDay(hour: m ~/ 60, minute: m % 60),
+              );
+              if (picked != null) {
+                await widget.controller
+                    .setDigestMinute(picked.hour * 60 + picked.minute);
+              }
+            },
+          ),
+          SwitchListTile(
+            title: const Text('Показывать выполненные задачи'),
+            value: widget.controller.showCompleted,
+            onChanged: (v) => widget.controller.setShowCompleted(v),
+          ),
           const ListTile(title: Text('Синхронизация (WebDAV)')),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),

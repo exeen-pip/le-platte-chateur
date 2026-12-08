@@ -19,6 +19,28 @@ jobs:
       - name: Generate platform folders
         run: flutter create . --platforms android,web --org app.exeen --project-name le_platte_chateur
 
+      - name: Patch Android manifest for notifications
+        run: |
+          python3 - <<'PY'
+          p = 'android/app/src/main/AndroidManifest.xml'
+          s = open(p, encoding='utf-8').read()
+          if 'POST_NOTIFICATIONS' not in s:
+              s = s.replace('</manifest>', '''    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+          <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+          <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+      </manifest>''')
+          if 'ScheduledNotificationReceiver' not in s:
+              s = s.replace('</application>', '''          <receiver android:enabled="true" android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
+              <receiver android:enabled="true" android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
+                <intent-filter>
+                  <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                  <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                </intent-filter>
+              </receiver>
+          </application>''')
+          open(p, 'w', encoding='utf-8').write(s)
+          PY
+
       - name: Install dependencies
         run: flutter pub get
 
