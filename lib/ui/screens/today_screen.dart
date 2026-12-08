@@ -4,6 +4,7 @@ import '../../models/date_utils.dart';
 import '../../models/habit.dart';
 import '../../services/streak_engine.dart';
 import '../../state/app_controller.dart';
+import '../app.dart';
 import '../widgets/quick_add_bar.dart';
 import '../widgets/task_tile.dart';
 
