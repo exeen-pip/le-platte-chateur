@@ -46,7 +46,9 @@ void main() {
       expect(controller.doneTasks(), isEmpty);
 
       await controller.toggleDone(sub);
-      expect(controller.doneTasks(), isEmpty);
+      // волна 3: единственная мини-задача готова — родитель закрылся сам,
+      // а сама подзадача в списки верхнего уровня не попадает
+      expect(controller.doneTasks().map((t) => t.id), [parent.id]);
       expect(controller.subtaskProgress(parent.id), (1, 1));
     });
 
