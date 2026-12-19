@@ -40,6 +40,14 @@ jobs:
       - name: Build APK
         run: flutter build apk --release
 
+      - name: Upload signing keystore (commit it after first run)
+        if: hashFiles('android/app/upload-keystore.jks') == ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-keystore
+          path: android/app/upload-keystore.jks
+          if-no-files-found: ignore
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:

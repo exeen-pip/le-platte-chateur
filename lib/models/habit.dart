@@ -8,8 +8,15 @@ class Habit {
   final int colorValue;
 
   /// Дни недели ISO (1=пн … 7=вс), в которые привычка запланирована.
-  /// Пусто = каждый день.
+  /// Пусто = каждый день (или по интервалу [intervalDays]).
   final Set<int> weekdays;
+
+  /// Сколько раз в день нужно выполнить (2 = «дважды в день», например стаканы воды).
+  final int timesPerDay;
+
+  /// Повторять каждый N-й день (1 = каждый день, 2 = через день). Работает,
+  /// только если [weekdays] пуст: выбранные дни недели имеют приоритет.
+  final int intervalDays;
   final bool archived;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -21,6 +28,8 @@ class Habit {
     this.emoji = '✅',
     this.colorValue = 0x2FA96E,
     this.weekdays = const {},
+    this.timesPerDay = 1,
+    this.intervalDays = 1,
     this.archived = false,
     required this.createdAt,
     required this.updatedAt,
@@ -29,14 +38,21 @@ class Habit {
 
   bool get isDeleted => deletedAt != null;
 
-  bool scheduledOn(DateTime day) =>
-      weekdays.isEmpty || weekdays.contains(isoWeekday(day));
+  bool scheduledOn(DateTime day) {
+    if (weekdays.isNotEmpty) return weekdays.contains(isoWeekday(day));
+    final gap = intervalDays;
+    if (gap <= 1) return true;
+    final diff = dayDifference(startOfDay(createdAt), startOfDay(day));
+    return diff >= 0 && diff % gap == 0;
+  }
 
   Habit copyWith({
     String? name,
     String? emoji,
     int? colorValue,
     Set<int>? weekdays,
+    int? timesPerDay,
+    int? intervalDays,
     bool? archived,
     DateTime? updatedAt,
     DateTime? deletedAt,
@@ -48,6 +64,8 @@ class Habit {
       emoji: emoji ?? this.emoji,
       colorValue: colorValue ?? this.colorValue,
       weekdays: weekdays ?? this.weekdays,
+      timesPerDay: timesPerDay ?? this.timesPerDay,
+      intervalDays: intervalDays ?? this.intervalDays,
       archived: archived ?? this.archived,
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -61,6 +79,8 @@ class Habit {
         'emoji': emoji,
         'colorValue': colorValue,
         'weekdays': weekdays.toList()..sort(),
+        'timesPerDay': timesPerDay,
+        'intervalDays': intervalDays,
         'archived': archived,
         'createdAt': momentToJson(createdAt),
         'updatedAt': momentToJson(updatedAt),
@@ -87,6 +107,14 @@ class Habit {
           for (final w in weekdaysRaw)
             if (w is int && w >= 1 && w <= 7) w,
       },
+      timesPerDay:
+          json['timesPerDay'] is int && (json['timesPerDay'] as int) >= 1
+              ? json['timesPerDay'] as int
+              : 1,
+      intervalDays:
+          json['intervalDays'] is int && (json['intervalDays'] as int) >= 1
+              ? json['intervalDays'] as int
+              : 1,
       archived: json['archived'] == true,
       createdAt: json['createdAt'] is String
           ? momentFromJson(json['createdAt'] as String)
@@ -107,12 +135,16 @@ class HabitEntry {
 
   /// `yyyy-MM-dd`.
   final String date;
+
+  /// Сколько раз выполнено за день (для привычек вида «2 раза в день»).
+  final int count;
   final DateTime updatedAt;
   final DateTime? deletedAt;
 
   const HabitEntry({
     required this.habitId,
     required this.date,
+    this.count = 1,
     required this.updatedAt,
     this.deletedAt,
   });
@@ -122,6 +154,7 @@ class HabitEntry {
   String get key => '$habitId@$date';
 
   HabitEntry copyWith({
+    int? count,
     DateTime? updatedAt,
     DateTime? deletedAt,
     bool clearDeletedAt = false,
@@ -129,6 +162,7 @@ class HabitEntry {
     return HabitEntry(
       habitId: habitId,
       date: date,
+      count: count ?? this.count,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: clearDeletedAt ? null : (deletedAt ?? this.deletedAt),
     );
@@ -137,6 +171,7 @@ class HabitEntry {
   Map<String, Object?> toJson() => {
         'habitId': habitId,
         'date': date,
+        'count': count,
         'updatedAt': momentToJson(updatedAt),
         if (deletedAt != null) 'deletedAt': momentToJson(deletedAt!),
       };
@@ -153,6 +188,9 @@ class HabitEntry {
     return HabitEntry(
       habitId: habitId,
       date: date,
+      count: json['count'] is int && (json['count'] as int) >= 1
+          ? json['count'] as int
+          : 1,
       updatedAt: json['updatedAt'] is String
           ? momentFromJson(json['updatedAt'] as String)
           : DateTime.now(),

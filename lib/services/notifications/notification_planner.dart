@@ -1,4 +1,5 @@
 import '../../models/date_utils.dart';
+import '../../models/habit.dart';
 import '../../models/task.dart';
 
 /// Чистая логика расчёта моментов уведомлений — без плагинов, легко тестируется.
@@ -39,4 +40,26 @@ DateTime digestMomentFor(int minute, {DateTime? now}) {
     moment = moment.add(const Duration(days: 1));
   }
   return moment;
+}
+
+/// Текст утреннего оповещения: список дел на сегодня (задачи + привычки).
+String digestBodyFor(
+  Iterable<Task> tasks,
+  Iterable<Habit> habits,
+  DateTime now, {
+  int maxLines = 6,
+}) {
+  final lines = <String>[
+    for (final t in tasks)
+      if (!t.isDeleted && !t.isDone && t.parentId == null && t.dueDate == dateKey(now))
+        '☐ ${t.title}',
+    for (final h in habits)
+      if (!h.isDeleted && !h.archived && h.scheduledOn(now)) '${h.emoji} ${h.name}',
+  ];
+  if (lines.isEmpty) return 'Дел на сегодня нет — можно отдыхать 🐈';
+  final shown = lines.take(maxLines).toList();
+  if (lines.length > maxLines) {
+    shown.add('… и ещё ${lines.length - maxLines}');
+  }
+  return shown.join('\n');
 }

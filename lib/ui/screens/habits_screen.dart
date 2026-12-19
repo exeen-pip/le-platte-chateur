@@ -53,6 +53,8 @@ class HabitsScreen extends StatelessWidget {
     final nameCtrl = TextEditingController(text: habit?.name ?? '');
     var emoji = habit?.emoji ?? '✅';
     var days = {...?habit?.weekdays};
+    var timesPerDay = habit?.timesPerDay ?? 1;
+    var intervalDays = habit?.intervalDays ?? 1;
     final saved = await showDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
@@ -88,7 +90,7 @@ class HabitsScreen extends StatelessWidget {
               const SizedBox(height: 12),
               const Align(
                 alignment: Alignment.centerLeft,
-                child: Text('Дни (пусто = каждый день):'),
+                child: Text('Дни (пусто = по интервалу ниже):'),
               ),
               Wrap(
                 spacing: 6,
@@ -106,6 +108,41 @@ class HabitsScreen extends StatelessWidget {
                       }),
                     ),
                 ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<int>(
+                      initialValue: timesPerDay,
+                      decoration: const InputDecoration(labelText: 'Сколько раз в день'),
+                      items: const [
+                        DropdownMenuItem(value: 1, child: Text('1 раз в день')),
+                        DropdownMenuItem(value: 2, child: Text('2 раза в день')),
+                        DropdownMenuItem(value: 3, child: Text('3 раза в день')),
+                        DropdownMenuItem(value: 4, child: Text('4 раза в день')),
+                        DropdownMenuItem(value: 5, child: Text('5 раз в день')),
+                      ],
+                      onChanged: (v) =>
+                          setState(() => timesPerDay = v ?? 1),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<int>(
+                initialValue: intervalDays,
+                decoration: const InputDecoration(
+                  labelText: 'Частота дней',
+                  helperText: 'Работает, если дни недели не выбраны',
+                ),
+                items: const [
+                  DropdownMenuItem(value: 1, child: Text('Каждый день')),
+                  DropdownMenuItem(value: 2, child: Text('Каждый 2-й день')),
+                  DropdownMenuItem(value: 3, child: Text('Каждый 3-й день')),
+                  DropdownMenuItem(value: 7, child: Text('Раз в неделю')),
+                ],
+                onChanged: (v) => setState(() => intervalDays = v ?? 1),
               ),
             ],
           ),
@@ -131,6 +168,8 @@ class HabitsScreen extends StatelessWidget {
             name: name,
             emoji: emoji,
             weekdays: days,
+            timesPerDay: timesPerDay,
+            intervalDays: intervalDays,
             createdAt: DateTime.now(),
             updatedAt: DateTime.now(),
           ),
@@ -138,7 +177,13 @@ class HabitsScreen extends StatelessWidget {
         );
       } else {
         await controller.saveHabit(
-          habit.copyWith(name: name, emoji: emoji, weekdays: days),
+          habit.copyWith(
+            name: name,
+            emoji: emoji,
+            weekdays: days,
+            timesPerDay: timesPerDay,
+            intervalDays: intervalDays,
+          ),
         );
       }
     }
@@ -155,7 +200,7 @@ class _HabitCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final now = DateTime.now();
-    final doneKeys = controller.doneKeysFor(habit.id);
+    final doneKeys = controller.habitDoneKeys(habit);
     final streak = StreakEngine.currentStreak(habit, doneKeys, now);
     final best = StreakEngine.bestStreak(habit, doneKeys, now);
     final rate = StreakEngine.completionRate(habit, doneKeys, now);
@@ -220,7 +265,9 @@ class _HabitCard extends StatelessWidget {
 
   Widget _dayCircle(DateTime day, Set<String> doneKeys, ThemeData theme) {
     final key = dateKey(day);
+    final count = controller.habitCountOn(habit, key);
     final done = doneKeys.contains(key);
+    final partial = !done && count > 0;
     final scheduled = habit.scheduledOn(day);
     return GestureDetector(
       onTap: () => controller.toggleHabit(habit, key),
@@ -231,9 +278,11 @@ class _HabitCard extends StatelessWidget {
           shape: BoxShape.circle,
           color: done
               ? theme.colorScheme.primary
-              : scheduled
-                  ? theme.colorScheme.surfaceContainerHighest
-                  : Colors.transparent,
+              : partial
+                  ? theme.colorScheme.primaryContainer
+                  : scheduled
+                      ? theme.colorScheme.surfaceContainerHighest
+                      : Colors.transparent,
           border: Border.all(
             color: done
                 ? theme.colorScheme.primary
@@ -242,9 +291,13 @@ class _HabitCard extends StatelessWidget {
         ),
         alignment: Alignment.center,
         child: Text(
-          '${day.day}',
+          done
+              ? '✓'
+              : partial
+                  ? '$count/${habit.timesPerDay}'
+                  : '${day.day}',
           style: TextStyle(
-            fontSize: 11,
+            fontSize: partial ? 9 : 11,
             color: done
                 ? theme.colorScheme.onPrimary
                 : theme.colorScheme.outline,

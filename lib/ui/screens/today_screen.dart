@@ -98,8 +98,9 @@ class _TodayHabitsSection extends StatelessWidget {
         for (final habit in habits)
           Builder(builder: (context) {
             final doneToday = controller.isHabitDoneOn(habit, todayKey);
-            final streak =
-                StreakEngine.currentStreak(habit, controller.doneKeysFor(habit.id), DateTime.now());
+            final count = controller.habitCountOn(habit, todayKey);
+            final streak = StreakEngine.currentStreak(
+                habit, controller.habitDoneKeys(habit), DateTime.now());
             return ListTile(
               leading: Checkbox(
                 value: doneToday,
@@ -113,10 +114,25 @@ class _TodayHabitsSection extends StatelessWidget {
                 ),
               ),
               subtitle: streak > 0 ? Text('серия: $streak') : null,
-              trailing: Icon(
-                Icons.local_fire_department,
-                size: 18,
-                color: streak > 0 ? Colors.deepOrange : theme.colorScheme.outline,
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (habit.timesPerDay > 1)
+                    Text(
+                      '$count/${habit.timesPerDay}',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: doneToday
+                            ? theme.colorScheme.primary
+                            : theme.colorScheme.outline,
+                      ),
+                    ),
+                  if (streak > 0)
+                    const Icon(
+                      Icons.local_fire_department,
+                      size: 18,
+                      color: Colors.deepOrange,
+                    ),
+                ],
               ),
               onTap: () => controller.toggleHabit(habit, todayKey),
             );

@@ -67,8 +67,10 @@ class NoteUndo extends UndoAction {
 class HabitToggleUndo extends UndoAction {
   final String habitId;
   final String date;
-  final bool wasDone;
-  HabitToggleUndo(this.habitId, this.date, this.wasDone);
+
+  /// Сколько раз было выполнено до тапа (для привычек «N раз в день»). 0 = не было.
+  final int previousCount;
+  HabitToggleUndo(this.habitId, this.date, this.previousCount);
   @override
   String get entityId => '$habitId@$date';
 }
@@ -142,8 +144,23 @@ class AppController extends ChangeNotifier {
     return habits.where((h) => h.scheduledOn(today)).toList();
   }
 
-  bool isHabitDoneOn(Habit habit, String date) =>
-      doneKeysFor(habit.id).contains(date);
+  bool isHabitDoneOn(Habit habit, String date) {
+    final e = repo.data.habitEntries['${habit.id}@$date'];
+    return e != null && !e.isDeleted && e.count >= habit.timesPerDay;
+  }
+
+  /// Сколько раз привычка отмечена за день (для «N раз в день»). 0 = не отмечена.
+  int habitCountOn(Habit habit, String date) {
+    final e = repo.data.habitEntries['${habit.id}@$date'];
+    return (e == null || e.isDeleted) ? 0 : e.count;
+  }
+
+  /// Дни, в которые привычка выполнена (с учётом «N раз в день»).
+  Set<String> habitDoneKeys(Habit habit) => repo.data.habitEntries.values
+      .where((e) =>
+          e.habitId == habit.id && !e.isDeleted && e.count >= habit.timesPerDay)
+      .map((e) => e.date)
+      .toSet();
 
   // ---------- настройки поведения ----------
 
@@ -197,7 +214,11 @@ class AppController extends ChangeNotifier {
     await svc.scheduleDailyAt(
       digestNotificationId,
       'План на день',
-      'Открой Le Platte-Chateur — сегодня тебя ждут дела',
+      digestBodyFor(
+        repo.data.tasks.values,
+        repo.data.habits.values,
+        digestMomentFor(digestMinute),
+      ),
       digestMomentFor(digestMinute),
     );
   }
@@ -334,6 +355,7 @@ class AppController extends ChangeNotifier {
     Set<String> tags = const {},
     String? projectId,
     String? parentId,
+    String? goalId,
     Recurrence? recurrence,
     String notes = '',
     DateTime? now,
@@ -347,6 +369,7 @@ class AppController extends ChangeNotifier {
       remindAtMinute: remindAtMinute,
       projectId: projectId,
       parentId: parentId,
+      goalId: goalId,
       recurrence: recurrence,
       priority: priority,
       tags: tags,
@@ -387,6 +410,19 @@ class AppController extends ChangeNotifier {
       );
       return;
     }
+    // Задача с мини-задачами закрывается только когда все они готовы.
+    if (task.parentId == null) {
+      final subs = subtasksOf(task.id);
+      if (subs.isNotEmpty) {
+        final doneCount = subs.where((s) => s.isDone).length;
+        if (doneCount < subs.length) {
+          _snackbars.add(
+              'Сначала закрой мини-задачи: $doneCount из ${subs.length}');
+          notifyListeners();
+          return;
+        }
+      }
+    }
     // undo кладём ДО вызова addTask: тогда LIFO сначала удалит созданный
     // повтор, потом вернёт отметку
     _pushUndo(TaskUndo(task.id, task));
@@ -414,6 +450,30 @@ class AppController extends ChangeNotifier {
           now: moment,
         );
         _snackbars.add('Следующий повтор: ${humanDate(next)}');
+      }
+    }
+    // Последняя готовая мини-задача закрывает родительскую задачу.
+    final parentId = task.parentId;
+    if (parentId != null) {
+      final parent = repo.data.tasks[parentId];
+      if (parent != null &&
+          !parent.isDeleted &&
+          !parent.isDone &&
+          parent.recurrence == null) {
+        final subs = subtasksOf(parent.id);
+        if (subs.isNotEmpty && subs.every((s) => s.isDone)) {
+          _pushUndo(TaskUndo(parent.id, parent));
+          await repo.mutate((d) {
+            d.tasks[parent.id] = parent.copyWith(
+              status: TaskStatus.done,
+              doneAt: moment,
+              updatedAt: moment,
+            );
+          });
+          _syncTaskNotification(repo.data.tasks[parent.id]!);
+          _snackbars.add(
+              '«${parent.title}» закрыта — все мини-задачи готовы');
+        }
       }
     }
     notifyListeners();
@@ -534,19 +594,25 @@ class AppController extends ChangeNotifier {
     final entryKey = '${habit.id}@$date';
     final existing = repo.data.habitEntries[entryKey];
     final moment = now ?? DateTime.now();
-    final previous =
-        (existing != null && !existing.isDeleted) ? existing : null;
-    _pushUndo(HabitToggleUndo(habit.id, date, previous != null));
+    final previousCount =
+        (existing != null && !existing.isDeleted) ? existing.count : 0;
+    _pushUndo(HabitToggleUndo(habit.id, date, previousCount));
     await repo.mutate((d) {
-      if (previous == null) {
+      final next = previousCount + 1;
+      if (next > habit.timesPerDay) {
+        // Цикл завершён — следующий тап сбрасывает день.
+        final e = d.habitEntries[entryKey];
+        if (e != null && !e.isDeleted) {
+          d.habitEntries[entryKey] =
+              e.copyWith(deletedAt: moment, updatedAt: moment);
+        }
+      } else {
         d.habitEntries[entryKey] = HabitEntry(
           habitId: habit.id,
           date: date,
+          count: next,
           updatedAt: moment,
         );
-      } else {
-        d.habitEntries[entryKey] =
-            previous.copyWith(deletedAt: moment, updatedAt: moment);
       }
     });
     notifyListeners();
@@ -568,9 +634,26 @@ class AppController extends ChangeNotifier {
     _pushUndo(GoalUndo(goal.id, goal));
     await repo.mutate((d) {
       d.goals[goal.id] = goal.copyWith(deletedAt: moment, updatedAt: moment);
+      for (final t in d.tasks.values) {
+        if (t.goalId == goal.id && !t.isDeleted) {
+          d.tasks[t.id] = t.copyWith(clearGoal: true, updatedAt: moment);
+        }
+      }
     });
-    _snackbars.add('Цель удалена');
+    _snackbars.add('Цель удалена, задачи остались');
     notifyListeners();
+  }
+
+  // ---------- задачи внутри цели ----------
+
+  /// Задачи, привязанные к цели (без мини-задач — они показываются внутри своих задач).
+  List<Task> tasksForGoal(String goalId) => _sorted(tasksWhere(
+      (t) => t.goalId == goalId && t.parentId == null));
+
+  /// (готово, всего) по задачам цели.
+  (int, int) goalTaskProgress(String goalId) {
+    final tasks = tasksForGoal(goalId);
+    return (tasks.where((t) => t.isDone).length, tasks.length);
   }
 
   // ---------- заметки ----------
@@ -653,12 +736,13 @@ class AppController extends ChangeNotifier {
           } else {
             d.notes[noteId] = before.copyWith(updatedAt: moment);
           }
-        case HabitToggleUndo(:final habitId, :final date, :final wasDone):
+        case HabitToggleUndo(:final habitId, :final date, :final previousCount):
           final entryKey = '$habitId@$date';
-          if (wasDone) {
+          if (previousCount > 0) {
             d.habitEntries[entryKey] = HabitEntry(
               habitId: habitId,
               date: date,
+              count: previousCount,
               updatedAt: moment,
             );
           } else {

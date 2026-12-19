@@ -60,6 +60,7 @@ class _TaskEditSheetState extends State<_TaskEditSheet> {
   late Recurrence? recurrence = widget.task?.recurrence;
   late String? projectId =
       widget.task?.projectId ?? widget.presetProjectId;
+  late String? goalId = widget.task?.goalId;
   late Set<String> tags = {...?widget.task?.tags};
 
   @override
@@ -120,6 +121,11 @@ class _TaskEditSheetState extends State<_TaskEditSheet> {
                   label: Text(_projectName()),
                   onPressed: _pickProject,
                 ),
+                ActionChip(
+                  avatar: const Icon(Icons.emoji_events_outlined, size: 18),
+                  label: Text(_goalName()),
+                  onPressed: _pickGoal,
+                ),
               ],
             ),
             const SizedBox(height: 12),
@@ -158,6 +164,41 @@ class _TaskEditSheetState extends State<_TaskEditSheet> {
   String _projectName() {
     if (projectId == null) return 'Без проекта';
     return widget.controller.data.projects[projectId]?.name ?? 'Без проекта';
+  }
+
+  String _goalName() {
+    if (goalId == null) return 'Цель';
+    return widget.controller.data.goals[goalId]?.title ?? 'Цель';
+  }
+
+  Future<void> _pickGoal() async {
+    final goals = widget.controller.goals;
+    final chosen = await showModalBottomSheet<String?>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const ListTile(title: Text('Привязать к цели')),
+            ListTile(
+              leading: const Icon(Icons.block_outlined),
+              title: const Text('Без цели'),
+              onTap: () => Navigator.pop(context, ''),
+            ),
+            for (final g in goals)
+              ListTile(
+                leading: const Icon(Icons.emoji_events_outlined),
+                title: Text(g.title),
+                onTap: () => Navigator.pop(context, g.id),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (chosen != null) {
+      setState(() => goalId = chosen.isEmpty ? null : chosen);
+    }
   }
 
   Future<void> _pickDate() async {
@@ -299,6 +340,7 @@ class _TaskEditSheetState extends State<_TaskEditSheet> {
         priority: priority,
         tags: tags,
         projectId: projectId,
+        goalId: goalId,
         recurrence: recurrenceValue,
       );
     } else {
@@ -314,6 +356,8 @@ class _TaskEditSheetState extends State<_TaskEditSheet> {
           tags: tags,
           projectId: projectId,
           clearProject: projectId == null,
+          goalId: goalId,
+          clearGoal: goalId == null,
           recurrence: recurrenceValue,
           clearRecurrence: recurrenceValue == null,
         ),

@@ -34,6 +34,9 @@ class NotificationService {
       final android = _plugin.resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin>();
       await android?.requestNotificationsPermission();
+      // Android 12+: без этого разрешения система может молча отклонять
+      // будильники. Просим аккуратно — откроется системный диалог.
+      await android?.requestExactAlarmsPermission();
       await android?.createNotificationChannel(const AndroidNotificationChannel(
         'lpc_reminders',
         'Напоминания',
@@ -96,6 +99,29 @@ class NotificationService {
         matchDateTimeComponents: DateTimeComponents.time,
         uiLocalNotificationDateInterpretation:
             UILocalNotificationDateInterpretation.absoluteTime,
+      );
+    } catch (_) {
+      // ignore
+    }
+  }
+
+  /// Показать уведомление прямо сейчас (кнопка «Проверить» в настройках).
+  Future<void> showNow(int id, String title, String body) async {
+    if (!enabled || kIsWeb) return;
+    try {
+      await _plugin.show(
+        id,
+        title,
+        body,
+        const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'lpc_reminders',
+            'Напоминания',
+            channelDescription: 'Напоминания о задачах и планах на день',
+            importance: Importance.high,
+            priority: Priority.high,
+          ),
+        ),
       );
     } catch (_) {
       // ignore

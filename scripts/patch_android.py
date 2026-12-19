@@ -54,3 +54,80 @@ for path in ('android/app/build.gradle.kts', 'android/app/build.gradle'):
             g += '\ndependencies {\n    %s\n}\n' % dep
     open(path, 'w', encoding='utf-8').write(g)
     print('gradle patched:', path)
+
+# --- Подпись release-APK стабильным ключом ---
+# Раньше каждая сборка подписывалась свежим debug-ключом раннера, из-за чего
+# телефон не мог обновить приложение (нужно было удалять и терять данные).
+# Теперь: ключ upload-keystore.jks лежит в репозитории; если его нет (первый
+# прогон) — генерируем и выкладываем артефактом, затем коммитим в репо.
+import subprocess
+
+KS_PATH = 'android/app/upload-keystore.jks'
+KS_PASS = 'lpc-upload-2026'
+
+if not os.path.exists(KS_PATH):
+    keytool = os.environ.get('KEYTOOL', 'keytool')
+    try:
+        subprocess.run(
+            [
+                keytool, '-genkeypair', '-v',
+                '-keystore', KS_PATH,
+                '-storetype', 'PKCS12',
+                '-storepass', KS_PASS,
+                '-keypass', KS_PASS,
+                '-alias', 'upload',
+                '-keyalg', 'RSA', '-keysize', '2048',
+                '-validity', '10950',
+                '-dname', 'CN=Le Platte-Chateur, OU=Exeen, O=Exeen, C=RU',
+            ],
+            check=True,
+        )
+        print('keystore generated: commit android/app/upload-keystore.jks!')
+    except Exception as e:  # noqa: BLE001
+        print('keystore generation FAILED:', e)
+        sys.exit(1)
+else:
+    print('keystore found in repo, reusing')
+
+for path in ('android/app/build.gradle.kts', 'android/app/build.gradle'):
+    if not os.path.exists(path):
+        continue
+    g = open(path, encoding='utf-8').read()
+    kts = path.endswith('.kts')
+    if 'upload-keystore.jks' not in g:
+        if kts:
+            signing = (
+                'signingConfigs {\n'
+                '        create("release") {\n'
+                '            storeFile = file("upload-keystore.jks")\n'
+                '            storePassword = "' + KS_PASS + '"\n'
+                '            keyAlias = "upload"\n'
+                '            keyPassword = "' + KS_PASS + '"\n'
+                '        }\n'
+                '    }\n\n    '
+            )
+            g = g.replace('buildTypes {', signing + 'buildTypes {', 1)
+            g = g.replace(
+                'signingConfig = signingConfigs.getByName("debug")',
+                'signingConfig = signingConfigs.getByName("release")',
+            )
+        else:
+            signing = (
+                'signingConfigs {\n'
+                '        release {\n'
+                "            storeFile file('upload-keystore.jks')\n"
+                "            storePassword '" + KS_PASS + "'\n"
+                "            keyAlias 'upload'\n"
+                "            keyPassword '" + KS_PASS + "'\n"
+                '        }\n'
+                '    }\n\n    '
+            )
+            g = g.replace('buildTypes {', signing + 'buildTypes {', 1)
+            g = g.replace(
+                'signingConfig signingConfigs.debug',
+                'signingConfig signingConfigs.release',
+            )
+        open(path, 'w', encoding='utf-8').write(g)
+        print('signing patched:', path)
+    else:
+        print('signing already configured:', path)

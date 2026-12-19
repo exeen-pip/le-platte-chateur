@@ -77,6 +77,17 @@ class _TaskTileState extends State<TaskTile> {
             },
             onLongPress: () => _openEdit(context),
           ),
+          if (totalSubs > 0)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(56, 0, 16, 6),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: doneSubs / totalSubs,
+                  minHeight: 5,
+                ),
+              ),
+            ),
           AnimatedSize(
             duration: const Duration(milliseconds: 220),
             curve: Curves.easeOutCubic,

@@ -70,11 +70,19 @@ class _LePlatteAppState extends State<LePlatteApp> {
           final accentKey = settings['accentColor'];
           final accent = AppTheme.accentChoices[accentKey] ??
               AppTheme.accentChoices['индиго']!;
+          final scaleRaw = settings['textScale'];
+          final textScale =
+              (scaleRaw is num ? scaleRaw.toDouble() : 1.0).clamp(0.7, 1.6);
           return MaterialApp(
             title: 'Le Platte-Chateur',
             theme: AppTheme.light(accent),
             darkTheme: AppTheme.dark(accent),
             themeMode: mode,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: TextScaler.linear(textScale)),
+              child: child!,
+            ),
             home: AppHome(controller: controller),
           );
         },

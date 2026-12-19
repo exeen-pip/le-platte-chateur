@@ -1,7 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
+import '../../services/notifications/notification_planner.dart';
+import '../../services/notifications/notification_service.dart';
 import '../../services/sync/webdav_adapter.dart';
 import '../../state/app_controller.dart';
 import '../theme.dart';
@@ -80,16 +83,39 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           const Divider(),
-          const ListTile(title: Text('Напоминания')),
+          const ListTile(title: Text('Размер текста')),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Wrap(
+              spacing: 8,
+              children: [
+                for (final option in const [
+                  (0.85, 'Меньше'),
+                  (1.0, 'Обычный'),
+                  (1.15, 'Крупнее'),
+                  (1.3, 'Большой'),
+                ])
+                  ChoiceChip(
+                    label: Text(option.$2),
+                    selected:
+                        ((settings['textScale'] as num?)?.toDouble() ?? 1.0) ==
+                            option.$1,
+                    onSelected: (_) => _set('textScale', option.$1),
+                  ),
+              ],
+            ),
+          ),
+          const Divider(),
+          const ListTile(title: Text('Уведомления')),
           SwitchListTile(
             title: const Text('Уведомления'),
-            subtitle: const Text('Напоминания о задачах и план на день'),
+            subtitle: const Text('Напоминания о задачах и утреннее оповещение'),
             value: widget.controller.notificationsEnabled,
             onChanged: (v) => widget.controller.setNotificationsEnabled(v),
           ),
           ListTile(
             enabled: widget.controller.notificationsEnabled,
-            title: const Text('Время «Плана на день»'),
+            title: const Text('Время утреннего оповещения'),
             subtitle: Text(
                 '${(widget.controller.digestMinute ~/ 60).toString().padLeft(2, '0')}:'
                 '${(widget.controller.digestMinute % 60).toString().padLeft(2, '0')}'),
@@ -104,6 +130,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     .setDigestMinute(picked.hour * 60 + picked.minute);
               }
             },
+          ),
+          ListTile(
+            enabled: widget.controller.notificationsEnabled,
+            title: const Text('Проверить уведомление'),
+            subtitle: const Text(
+                'Пришлёт тестовое уведомление прямо сейчас (только в приложении на Android)'),
+            trailing: const Icon(Icons.notifications_active_outlined),
+            onTap: kIsWeb
+                ? null
+                : () => NotificationService.instance.showNow(
+                      digestNotificationId + 1,
+                      'Проверка связи',
+                      'Если ты это видишь — уведомления работают 🐈',
+                    ),
           ),
           SwitchListTile(
             title: const Text('Показывать выполненные задачи'),
